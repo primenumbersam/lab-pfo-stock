@@ -4,6 +4,15 @@ import gradio as gr
 import pandas as pd
 from dotenv import load_dotenv
 
+try:
+    import spaces
+
+    @spaces.GPU
+    def _zerogpu_keepalive():
+        pass
+except ImportError:
+    pass
+
 from data import pipeline
 
 GLOSSARY_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pages", "glossary.md")
