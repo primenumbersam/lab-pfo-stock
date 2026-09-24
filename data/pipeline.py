@@ -25,13 +25,17 @@ def get_db_connection():
 
 
 def init_sp500_metadata():
+    conn = get_db_connection()
     if os.path.exists(PARQUET_META_PATH):
         try:
             df = pd.read_parquet(PARQUET_META_PATH)
-            if not df.empty and "rank" in df.columns and df.iloc[0]["ticker"] == "NVDA":
+            if not df.empty and "rank" in df.columns:
+                conn.execute("CREATE TABLE IF NOT EXISTS sp500_meta AS SELECT * FROM df")
+                conn.close()
                 return df
         except Exception:
             pass
+    conn.close()
 
     headers = {"User-Agent": "Mozilla/5.0"}
     ssga_url = "https://www.ssga.com/us/en/intermediary/etfs/library-content/products/fund-data/etfs/us/holdings-daily-us-en-spy.xlsx"
