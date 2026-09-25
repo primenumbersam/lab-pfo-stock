@@ -37,6 +37,7 @@ Gradio 기반 미국 주식 상대 가치평가, DCF 절대 가치평가, 애널
    - 애널리스트 목표주가(Target Price) 시계열 산점도 및 실제 주가 시계열 라인
    - NBER 경기침체기(USREC) 음영 시각화
    - 목표주가와 비교 시점(Same Day, 1 Week, 1 Month, 3 Months, 6 Months) 실제 주가 간 괴리율 기반 낙관/비관 판정
+   - 주식 액면분할(Stock Split) 보정: 공표 시점 이후 발생한 누적 분할 배율을 소급 반영하여 수정주가(Adjusted Price) 기준 괴리율 왜곡 방지
    - 비침체기 및 침체기 상태별 조건부 확률 분할표 산출
 
 4. Price Chart:

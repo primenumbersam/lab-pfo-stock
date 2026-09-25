@@ -21,10 +21,12 @@ def analyze_analyst_targets(ticker: str, horizon_label: str = "3 Months"):
         tk = yf.Ticker(ticker)
         ud = tk.upgrades_downgrades
         hist = tk.history(period="10y")
+        splits = tk.splits
     except Exception as e:
         print(f"Error fetching data for {ticker}: {e}")
         ud = None
         hist = None
+        splits = None
 
     if hist is None or hist.empty:
         empty_fig = go.Figure().update_layout(title=f"Price history not found for {ticker}")
@@ -33,6 +35,11 @@ def analyze_analyst_targets(ticker: str, horizon_label: str = "3 Months"):
 
     if hist.index.tz is not None:
         hist.index = hist.index.tz_localize(None)
+
+    if splits is not None and not splits.empty:
+        if splits.index.tz is not None:
+            splits.index = splits.index.tz_localize(None)
+        splits = splits.sort_index()
 
     usrec_df = pipeline.get_usrec_data().sort_values("observation_date")
 
@@ -48,6 +55,13 @@ def analyze_analyst_targets(ticker: str, horizon_label: str = "3 Months"):
 
         for report_date, row in ud_clean.iterrows():
             target_px = float(row["currentPriceTarget"])
+            if splits is not None and not splits.empty:
+                subsequent_splits = splits[splits.index > report_date]
+                if not subsequent_splits.empty:
+                    factor = float(subsequent_splits.prod())
+                    if factor > 0:
+                        target_px = target_px / factor
+
             firm = str(row.get("Firm", "Unknown"))
             to_grade = str(row.get("ToGrade", ""))
 
