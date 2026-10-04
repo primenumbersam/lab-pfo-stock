@@ -41,14 +41,16 @@ Gradio 기반 미국 주식 상대 가치평가, DCF 절대 가치평가, 애널
 ## 파일 구조 (File Structure)
 
 ```text
-lab-hf-gradio/
+lab-pfo-stock/
 ├── app.py                             # Main Gradio application entrypoint
 ├── requirements.txt                   # Production dependencies
 ├── README.md                          # Project documentation and HF Space config
-├── .env.example                       # API key configuration template
+├── .env.example                       # Environment variables template (Optional)
 ├── data/                              # Data pipelines, cache, and database
 │   ├── pipeline.py                    # Metadata initialization, yfinance fetch, DuckDB/Parquet storage
+│   ├── snapshot_latest.parquet        # Cached latest valuation snapshot table
 │   ├── sp500_tickers.parquet          # Cached S&P 500 metadata and ranking
+│   ├── stock_cache.parquet            # Incremental fundamentals and price cache
 │   ├── stocks.duckdb                  # DuckDB local analytical database
 │   └── usrec.csv                      # Federal Reserve NBER recession indicator cache
 ├── pages/                             # Feature modules aligned with dashboard tabs
@@ -101,3 +103,4 @@ Google Cloud Run(완전관리형 서버리스 컨테이너)의 Free Tier 리소�
     --cpu 1 \
     --min-instances 0 \
     --max-instances 1
+  ```
