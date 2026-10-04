@@ -1,17 +1,3 @@
----
-title: Stock
-emoji: 📈
-colorFrom: yellow
-colorTo: purple
-sdk: gradio
-sdk_version: 6.28.0
-python_version: '3.12'
-app_file: app.py
-pinned: false
-license: mit
-short_description: us stock peer valuation
----
-
 # US Stock Peer Valuation Dashboard
 
 Gradio 기반 미국 주식 상대 가치평가, DCF 절대 가치평가, 애널리스트 낙관 편향 분석 및 시계열 주가 비교 대시보드.
@@ -77,7 +63,7 @@ lab-hf-gradio/
 ## 데이터 소스 및 파이프라인 최적화
 
 - 데이터 캐싱: DuckDB (data/stocks.duckdb) 및 Zstandard 압축 Parquet 캐시
-- 증분 업데이트 (Incremental Cache): Hugging Face Spaces 컨테이너 환경의 콜드 스타트 및 리로드 지연을 최소화하기 위해, 이미 수집된 유효 종목(TTL 4시간)은 네트워크 호출 없이 DuckDB 캐시에서 즉시 반환하고 신규/누락 종목만 증분 수집
+- 증분 업데이트 (Incremental Cache): 컨테이너 환경의 콜드 스타트 및 리로드 지연을 최소화하기 위해, 이미 수집된 유효 종목(TTL 4시간)은 네트워크 호출 없이 DuckDB 캐시에서 즉시 반환하고 신규/누락 종목만 증분 수집
 - 공식 데이터 소스:
   - State Street Global Advisors(SSGA): 공식 SPY ETF 일별 포트폴리오를 통한 S&P 500 시가총액 가중치 랭킹
   - Wikipedia GICS: S&P 500 섹터 및 영문 사명 매핑
@@ -95,3 +81,23 @@ lab-hf-gradio/
 
 3. 앱 실행:
    python app.py
+
+## 배포 환경
+
+Google Cloud Run(완전관리형 서버리스 컨테이너)의 Free Tier 리소스에서 구동되고 있다.
+
+- **인프라 사양**:
+  - 리전: `us-central1` (Cloud Run Always Free 월 200만 요청, vCPU 180,000초 무료 적용)
+  - 자원 할당: 1 vCPU, 1GiB Memory
+  - 자동 확장 제어: `--min-instances 0` (유휴 시 인스턴스 0개로 축소하여 비용 0원 유지), `--max-instances 1`
+- **배포 방식**:
+  - `Dockerfile`에 Python 3.11 및 DuckDB/Parquet 정적 캐시를 번들링하여 Cloud Build 기반 원클릭 빌드 및 배포
+  ```bash
+  gcloud run deploy lab-pfo-stock \
+    --source . \
+    --region us-central1 \
+    --allow-unauthenticated \
+    --memory 1Gi \
+    --cpu 1 \
+    --min-instances 0 \
+    --max-instances 1

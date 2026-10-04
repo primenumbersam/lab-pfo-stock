@@ -4,15 +4,6 @@ import gradio as gr
 import pandas as pd
 from dotenv import load_dotenv
 
-try:
-    import spaces
-
-    @spaces.GPU
-    def _zerogpu_keepalive():
-        pass
-except ImportError:
-    pass
-
 from data import pipeline
 
 GLOSSARY_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pages", "glossary.md")
@@ -461,4 +452,5 @@ with gr.Blocks(title="US Stock Peer Valuation") as demo:
     )
 
 if __name__ == "__main__":
-    demo.launch(server_name="0.0.0.0", server_port=7860, theme=theme)
+    port = int(os.environ.get("PORT", 7860))
+    demo.launch(server_name="0.0.0.0", server_port=port, theme=theme)
