@@ -1,5 +1,6 @@
 import os
 import io
+import time
 import requests
 import pandas as pd
 import numpy as np
@@ -24,15 +25,21 @@ def get_db_connection():
     return duckdb.connect(DUCKDB_PATH)
 
 
-def init_sp500_metadata():
+def init_sp500_metadata(max_age_hours=24):
     conn = get_db_connection()
+    cached_meta_df = None
     if os.path.exists(PARQUET_META_PATH):
         try:
-            df = pd.read_parquet(PARQUET_META_PATH)
-            if not df.empty and "rank" in df.columns:
-                conn.execute("CREATE TABLE IF NOT EXISTS sp500_meta AS SELECT * FROM df")
+            cached_meta_df = pd.read_parquet(PARQUET_META_PATH)
+            file_age_hours = (time.time() - os.path.getmtime(PARQUET_META_PATH)) / 3600.0
+            if (
+                not cached_meta_df.empty
+                and "rank" in cached_meta_df.columns
+                and file_age_hours < max_age_hours
+            ):
+                conn.execute("CREATE TABLE IF NOT EXISTS sp500_meta AS SELECT * FROM cached_meta_df")
                 conn.close()
-                return df
+                return cached_meta_df
         except Exception:
             pass
     conn.close()
@@ -96,6 +103,11 @@ def init_sp500_metadata():
         wiki_df["rank"] = range(1, len(wiki_df) + 1)
         wiki_df["weight"] = 0.0
         sp_df = wiki_df[["ticker", "name", "sector", "rank", "weight"]]
+    elif cached_meta_df is not None and not cached_meta_df.empty and "rank" in cached_meta_df.columns:
+        conn = get_db_connection()
+        conn.execute("CREATE OR REPLACE TABLE sp500_meta AS SELECT * FROM cached_meta_df")
+        conn.close()
+        return cached_meta_df
     else:
         sp_df = pd.DataFrame(
             [
@@ -346,7 +358,7 @@ def fetch_watchlist_data(tickers, max_cache_age_hours=4):
         item = cache_map.get(sym, {})
         name = item.get("name", meta_dict.get(sym, {}).get("name", sym))
         sector = item.get("sector", meta_dict.get(sym, {}).get("sector", "Information Technology"))
-        sp_rank = item.get("rank", meta_dict.get(sym, {}).get("rank", 999))
+        sp_rank = meta_dict.get(sym, {}).get("rank", item.get("rank", 999))
         price_last = float(item.get("price_last") or 0.0)
         shares_out = float(item.get("shares_out") or 0.0)
         mkt_cap = float(item.get("mkt_cap") or 0.0)

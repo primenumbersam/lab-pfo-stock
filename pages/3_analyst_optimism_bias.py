@@ -43,7 +43,8 @@ def analyze_analyst_targets(ticker: str, horizon_label: str = "3 Months"):
 
     usrec_df = pipeline.get_usrec_data().sort_values("observation_date")
 
-    valid_targets = []
+    plot_targets = []
+    eval_targets = []
     if ud is not None and not ud.empty and "currentPriceTarget" in ud.columns:
         ud_clean = ud[ud["currentPriceTarget"] > 0].copy()
         if ud_clean.index.tz is not None:
@@ -54,6 +55,9 @@ def analyze_analyst_targets(ticker: str, horizon_label: str = "3 Months"):
         latest_price_date = hist_close_series.index[-1]
 
         for report_date, row in ud_clean.iterrows():
+            if report_date < earliest_price_date:
+                continue
+
             target_px = float(row["currentPriceTarget"])
             if splits is not None and not splits.empty:
                 subsequent_splits = splits[splits.index > report_date]
@@ -65,9 +69,15 @@ def analyze_analyst_targets(ticker: str, horizon_label: str = "3 Months"):
             firm = str(row.get("Firm", "Unknown"))
             to_grade = str(row.get("ToGrade", ""))
 
-            eval_date = report_date + pd.Timedelta(days=horizon_days)
+            plot_targets.append({
+                "report_date": report_date,
+                "firm": firm,
+                "to_grade": to_grade,
+                "target_price": target_px,
+            })
 
-            if eval_date > latest_price_date or report_date < earliest_price_date:
+            eval_date = report_date + pd.Timedelta(days=horizon_days)
+            if eval_date > latest_price_date:
                 continue
 
             try:
@@ -83,7 +93,7 @@ def analyze_analyst_targets(ticker: str, horizon_label: str = "3 Months"):
 
             is_optimism = target_px > matched_price
 
-            valid_targets.append({
+            eval_targets.append({
                 "report_date": report_date,
                 "firm": firm,
                 "to_grade": to_grade,
@@ -93,7 +103,8 @@ def analyze_analyst_targets(ticker: str, horizon_label: str = "3 Months"):
                 "is_optimism": is_optimism,
             })
 
-    target_df = pd.DataFrame(valid_targets)
+    plot_df = pd.DataFrame(plot_targets)
+    target_df = pd.DataFrame(eval_targets)
 
     # 1. Plotly Time-series price target chart
     fig = go.Figure()
@@ -108,11 +119,11 @@ def analyze_analyst_targets(ticker: str, horizon_label: str = "3 Months"):
         )
     )
 
-    if not target_df.empty:
+    if not plot_df.empty:
         fig.add_trace(
             go.Scatter(
-                x=target_df["report_date"],
-                y=target_df["target_price"],
+                x=plot_df["report_date"],
+                y=plot_df["target_price"],
                 mode="markers",
                 name="Analyst Target Price",
                 marker=dict(
@@ -123,7 +134,7 @@ def analyze_analyst_targets(ticker: str, horizon_label: str = "3 Months"):
                 ),
                 text=[
                     f"Firm: {r['firm']}<br>Rating: {r['to_grade']}<br>Target: ${r['target_price']:.2f}"
-                    for _, r in target_df.iterrows()
+                    for _, r in plot_df.iterrows()
                 ],
                 hoverinfo="text+x+y",
             )

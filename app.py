@@ -28,7 +28,7 @@ load_dotenv()
 ALL_TICKERS = pipeline.get_all_tickers_list()
 DEFAULT_TICKERS = pipeline.DEFAULT_TICKERS
 
-theme = gr.themes.Glass()
+theme = gr.themes.Monochrome()
 
 
 def run_relative_pipeline(tickers, heat_metric):
