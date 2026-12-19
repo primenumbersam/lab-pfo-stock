@@ -20,7 +20,7 @@ Relative valuation employs four complementary multiples to address distinct bala
 - Net Debt: Total debt liabilities minus cash and cash equivalents. A negative net debt figure represents a net cash position.
 
 ### Macro & Market Indicators
-- NBER Recession Indicator (FRED USREC): Binary time series from the Federal Reserve Bank of St. Louis designating official economic recessions (1 = Recession, 0 = Expansion).
+- SPY ZigZag Bull/Bear Regime: Ex-post market regime labeling derived from SPY 10-year closing prices using a configurable percentage reversal threshold (default 8%). Peak-to-trough legs are labeled Bear; trough-to-peak legs are labeled Bull.
 - Normalized Price Ratio: Time series index where closing prices are divided by the initial period price (Base = 1.0) to enable direct multi-stock performance comparison.
 - Implied Fair Value: Equity value per share derived from discounted future cash flows or sector median multiple application.
 
@@ -29,9 +29,10 @@ Relative valuation employs four complementary multiples to address distinct bala
 ## Methodologies
 
 ### Relative Valuation & Return Treemap Matrix
-- S&P 500 Market Cap Ranking: Tracks company standing relative to S&P 500 constituents using latest outstanding share and price data.
-- Sector-based Grouping: Hierarchical aggregation categorizing stocks by GICS sector.
+- US Market Cap Ranking: Ranks US-listed equities by intraday market capitalization via the yfinance screener API (top 750 equities with market cap >= $10B).
+- Sector-based Grouping: Hierarchical aggregation categorizing stocks by sector retrieved from yfinance ticker metadata.
 - Dynamic Sizing & Coloration: Treemap rectangle dimensions scale with current market capitalization, while color shading visualizes returns across chosen windows (1D, 1W, 1M, 1Y).
+- Dual P/E Display: Reports both P/E (Fwd) using forwardPE and P/E using trailingPE (TTM) side by side.
 
 ### Discounted Cash Flow (DCF) Absolute Valuation Engine
 The absolute valuation model calculates intrinsic share worth via a 2-stage Free Cash Flow to Firm (FCFF) architecture:
@@ -62,25 +63,29 @@ Derives the long-term sustainable return on equity required to justify the curre
 - Implied ROE Formulation: Implied ROE = g + (P_0 / B_0) * (r - g)
 - Cross-Check Benchmark: Compares market-implied required ROE against the company actual trailing ROE to assess valuation optimism or capital efficiency expectations.
 
-### Analyst Optimism Bias & Macro Contingency Matrix
-Consensus forecasts systematically exhibit upward bias during economic expansions that compresses during contractions:
+### Analyst Optimism Bias & Market Regime Contingency Matrix
+Consensus forecasts often diverge sharply between bull and bear market phases:
 
 #### Empirical Horizon Comparison
 For an analyst report published at date T with target price PT:
 - Observation Horizon: Realized price PR is sampled at T + H, where H in [Same Day, 1 Week, 1 Month, 3 Months, 6 Months].
 - Optimism Classification: PT > PR (Target price exceeded realized market price).
 - Pessimism Classification: PT <= PR (Target price was conservative or achieved).
+- Recent Report Visibility: The scatter chart plots all valid price targets regardless of horizon maturity, while the contingency and yearly tables include only reports with realized price data at T + H.
 
-#### Economic State Partitioning
-- Macro state at report date T is mapped via FRED USREC:
-  - Expansion State: USREC = 0
-  - Recession State: USREC = 1
+#### Ex-Post Market Regime Partitioning
+- Market state at report date T is mapped via SPY ZigZag pivots (adjustable threshold, default 8%):
+  - Bull Regime: Trough-to-peak expansion leg (and tail after a confirmed trough).
+  - Bear Regime: Peak-to-trough drawdown leg (and tail after a confirmed peak).
 
 #### Conditional Probability Formulations
-- P(Optimism | Not Recession) = Count(Optimism in Expansion) / Count(Total Reports in Expansion)
-- P(Optimism | Recession) = Count(Optimism in Recession) / Count(Total Reports in Recession)
-- P(Pessimism | Not Recession) = Count(Pessimism in Expansion) / Count(Total Reports in Expansion)
-- P(Pessimism | Recession) = Count(Pessimism in Recession) / Count(Total Reports in Recession)
+- P(Optimism | Bull) = Count(Optimism in Bull) / Count(Total Reports in Bull)
+- P(Optimism | Bear) = Count(Optimism in Bear) / Count(Total Reports in Bear)
+- P(Pessimism | Bull) = Count(Pessimism in Bull) / Count(Total Reports in Bull)
+- P(Pessimism | Bear) = Count(Pessimism in Bear) / Count(Total Reports in Bear)
+
+#### Yearly Breakdown
+Aggregates sample count, Optimism/Pessimism split, P(Optimism), average target price, average realized evaluation price, average bias percentage mean((PT / PR - 1) * 100), and bear-regime sample share by report year.
 
 ### Peer Group Price Comparison & Outperformance Tracking
 - Baseline Normalization: P_norm(t) = P(t) / P(0)
@@ -93,13 +98,12 @@ For an analyst report published at date T with target price PT:
 
 ### Data Providers & Longitudinal Coverage Strategy
 - Scraping Limitations: Public endpoints from Benzinga and TipRanks restrict accessible rating records to rolling 1-to-12-month windows without enterprise API subscriptions.
-- Longitudinal Engine: yfinance upgrades_downgrades interface provides 7 to 10+ years of historical analyst actions, enabling multi-cycle optimism testing.
-- Macro Ingestion: Official NBER recession indicators are retrieved directly from the Federal Reserve Bank of St. Louis (FRED USREC) public CSV endpoint.
+- Single Provider Architecture: All market prices, fundamentals, market cap rankings (yf.screen), SPY regime history, stock splits, and 7 to 10+ years of historical analyst actions (upgrades_downgrades) are sourced uniformly from yfinance.
 
 ### Storage Architecture & Edge Optimization
-- Columnar Database: Embedded DuckDB instance (data/stocks.duckdb) manages structured analytics, high-speed filtering, and persistent table state.
-- Columnar File Cache: Snapshot tables and metadata are stored in Apache Parquet format with Zstandard (ZSTD) and Snappy compression to minimize local disk footprint on Hugging Face Spaces.
-- Latency Reduction: In-memory query execution against Parquet files avoids repetitive external network calls upon UI interaction.
+- Unified SQLite Backend: Uses Turso (remote libSQL/SQLite via HTTP pipeline API) when TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are configured, with automatic fallback to local SQLite (data/stocks.db) for development.
+- Persistent TTL Caching: Stores metadata, SPY history, watchlist fundamentals, and latest snapshot tables in SQLite with explicit timestamp-based TTL checks (24h for rankings and SPY history, 4h for stock fundamentals).
+- Lightweight Runtime: Eliminates DuckDB, Parquet, Excel, and HTML parsing dependencies for smaller container builds and persistent state across Cloud Run cold starts.
 
 ### Modular System Architecture
 - Directory Decoupling: UI modules reside under pages/ while backend ingestion, storage, and economic indicator logic are encapsulated in data/pipeline.py.

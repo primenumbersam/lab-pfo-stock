@@ -110,8 +110,8 @@ def recalculate_dcf_ui(mkt_px, shares, net_debt, wacc, g, f1, f2, f3, f4, f5, pb
     )
 
 
-def run_analyst_pipeline(ticker, horizon_label):
-    return p3.analyze_analyst_targets(ticker, horizon_label)
+def run_analyst_pipeline(ticker, horizon_label, zigzag_threshold):
+    return p3.analyze_analyst_targets(ticker, horizon_label, zigzag_threshold)
 
 
 def run_price_chart_pipeline(tickers, horizon_label):
@@ -133,13 +133,13 @@ with gr.Blocks(title="US Stock Peer Valuation") as demo:
                         choices=ALL_TICKERS,
                         value=DEFAULT_TICKERS,
                         multiselect=True,
-                        label="Watchlist Selection (Search S&P 500, up to 6 tickers)",
+                        label="Watchlist Selection (Search US Large Caps, up to 6 tickers)",
                         info="Default: NVDA, MU, AMD, DELL, PLTR, NET",
                     )
                 with gr.Column(scale=1):
                     fetch_btn = gr.Button("Fetch Data", variant="primary")
 
-            gr.Markdown("### Snapshot Table (S&P 500 Market Cap Ranking)")
+            gr.Markdown("### Snapshot Table (US Market Cap Ranking)")
             snapshot_table = gr.Dataframe(
                 headers=["Ticker", "Name", "Sector", "Price_last", "Shares_outstanding", "Market Cap", "Rank"],
                 label="Company Snapshots",
@@ -148,7 +148,7 @@ with gr.Blocks(title="US Stock Peer Valuation") as demo:
 
             gr.Markdown("### Multiples Table (Valuation Multiples)")
             multiples_table = gr.Dataframe(
-                headers=["Ticker", "Name", "P/E Ratio", "P/S Ratio", "P/B Ratio", "P/FCF Ratio"],
+                headers=["Ticker", "Name", "P/E (Fwd)", "P/E", "P/S Ratio", "P/B Ratio", "P/FCF Ratio"],
                 label="Peer Multiples",
                 interactive=False,
             )
@@ -238,6 +238,13 @@ with gr.Blocks(title="US Stock Peer Valuation") as demo:
                     value="3 Months",
                     label="Evaluation Horizon",
                 )
+                analyst_zigzag_slider = gr.Slider(
+                    minimum=5.0,
+                    maximum=20.0,
+                    value=8.0,
+                    step=1.0,
+                    label="SPY ZigZag Threshold (%)",
+                )
                 analyst_run_btn = gr.Button("Run Analyst Analysis", variant="primary")
 
             gr.Markdown("### Time-series Price Target Scatter Plot")
@@ -245,9 +252,12 @@ with gr.Blocks(title="US Stock Peer Valuation") as demo:
 
             gr.Markdown("### Analyst Optimism Bias Contingency Table")
             gr.Markdown(
-                "Conditional probability matrix cross-referencing NBER recession indicators (USREC) and analyst target price accuracy."
+                "Conditional probability matrix cross-referencing ex-post SPY Bull/Bear regimes (ZigZag) and analyst target price accuracy."
             )
             optimism_table = gr.Dataframe(interactive=False)
+
+            gr.Markdown("### Yearly Optimism Bias Breakdown")
+            yearly_optimism_table = gr.Dataframe(interactive=False)
 
         # TAB 4: Price Chart
         with gr.Tab("4. Price Chart"):
@@ -380,20 +390,26 @@ with gr.Blocks(title="US Stock Peer Valuation") as demo:
 
     analyst_run_btn.click(
         fn=run_analyst_pipeline,
-        inputs=[analyst_ticker_selector, analyst_horizon_selector],
-        outputs=[analyst_scatter_plot, optimism_table],
+        inputs=[analyst_ticker_selector, analyst_horizon_selector, analyst_zigzag_slider],
+        outputs=[analyst_scatter_plot, optimism_table, yearly_optimism_table],
     )
 
     analyst_ticker_selector.change(
         fn=run_analyst_pipeline,
-        inputs=[analyst_ticker_selector, analyst_horizon_selector],
-        outputs=[analyst_scatter_plot, optimism_table],
+        inputs=[analyst_ticker_selector, analyst_horizon_selector, analyst_zigzag_slider],
+        outputs=[analyst_scatter_plot, optimism_table, yearly_optimism_table],
     )
 
     analyst_horizon_selector.change(
         fn=run_analyst_pipeline,
-        inputs=[analyst_ticker_selector, analyst_horizon_selector],
-        outputs=[analyst_scatter_plot, optimism_table],
+        inputs=[analyst_ticker_selector, analyst_horizon_selector, analyst_zigzag_slider],
+        outputs=[analyst_scatter_plot, optimism_table, yearly_optimism_table],
+    )
+
+    analyst_zigzag_slider.change(
+        fn=run_analyst_pipeline,
+        inputs=[analyst_ticker_selector, analyst_horizon_selector, analyst_zigzag_slider],
+        outputs=[analyst_scatter_plot, optimism_table, yearly_optimism_table],
     )
 
     price_run_btn.click(
@@ -437,8 +453,8 @@ with gr.Blocks(title="US Stock Peer Valuation") as demo:
         outputs=dcf_outputs_all,
     ).then(
         fn=run_analyst_pipeline,
-        inputs=[analyst_ticker_selector, analyst_horizon_selector],
-        outputs=[analyst_scatter_plot, optimism_table],
+        inputs=[analyst_ticker_selector, analyst_horizon_selector, analyst_zigzag_slider],
+        outputs=[analyst_scatter_plot, optimism_table, yearly_optimism_table],
     ).then(
         fn=run_price_chart_pipeline,
         inputs=[watchlist_selector, price_horizon_selector],
